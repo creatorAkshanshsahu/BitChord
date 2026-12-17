@@ -297,6 +297,8 @@ fun SourcesScreen(
             )
         }
 
+        BuiltInAddonsHubSection(configs = configs)
+
         // A personal library rather than a catalogue in the order above: it
         // holds the listener's own files instead of answering for YouTube's,
         // so it takes no part in the ranking and gets its own group. The
@@ -377,6 +379,100 @@ fun SourcesScreen(
         Spacer(Modifier.height(32.dp))
     }
 
+}
+
+@Composable
+private fun BuiltInAddonsHubSection(configs: List<SourceConfig>) {
+    val scope = rememberCoroutineScope()
+    var installingSlug by remember { mutableStateOf<String?>(null) }
+    SettingsGroup(
+        header = "AetherWave Add-on Hub",
+        footer = "Built-in on-device Add-on Sources speaking the standard /manifest.json, /search and /stream protocol. Tap to enable or add any catalog alongside your custom HTTPS addons.",
+    ) {
+        com.music.bitchord.data.sources.addon.EmbeddedAddonServer.PRESETS.forEachIndexed { index, preset ->
+            if (index > 0) RowDivider()
+            val existing = configs.firstOrNull {
+                it.kind == SourceKind.ADDON &&
+                    (it.baseUrl.endsWith("/${preset.slug}") || it.label == preset.name)
+            }
+            val isInstalling = installingSlug == preset.slug
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !isInstalling) {
+                        if (existing != null) {
+                            SourceRegistry.setEnabled(existing.id, !existing.enabled)
+                        } else {
+                            installingSlug = preset.slug
+                            scope.launch {
+                                val identified = withContext(Dispatchers.IO) {
+                                    SourceRegistry.identify(preset.url).getOrNull()
+                                }
+                                val toAdd = identified ?: SourceConfig(
+                                    kind = SourceKind.ADDON,
+                                    label = preset.name,
+                                    baseUrl = preset.url,
+                                    enabled = true,
+                                    bitchordAuth = false,
+                                )
+                                SourceRegistry.add(toAdd)
+                                installingSlug = null
+                            }
+                        }
+                    }
+                    .heightIn(min = 62.dp)
+                    .padding(horizontal = ROW_INSET, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = SfIcons.Extension,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(ICON_SIZE),
+                )
+                Spacer(Modifier.width(ICON_GAP))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = preset.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = preset.badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Text(
+                        text = preset.subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = when {
+                        isInstalling -> "Adding…"
+                        existing?.enabled == true -> "Active"
+                        existing != null -> "Paused"
+                        else -> "+ Add"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (existing?.enabled == true) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            }
+        }
+    }
 }
 
 
