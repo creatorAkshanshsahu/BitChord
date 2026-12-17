@@ -80,13 +80,21 @@ fun IosSwitch(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
         label = "iosSwitchStretch",
     )
-    val track by animateColorAsState(
+    val trackStart by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
-            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
+            checked && dark -> Color(0xFF22D3EE)
+            checked -> Color(0xFF0284C7)
+            else -> Color(0xFF64748B).copy(alpha = if (dark) 0.34f else 0.22f)
         },
-        label = "iosSwitchTrack",
+        label = "iosSwitchTrackStart",
+    )
+    val trackEnd by animateColorAsState(
+        targetValue = when {
+            checked && dark -> Color(0xFF818CF8)
+            checked -> Color(0xFF6366F1)
+            else -> Color(0xFF64748B).copy(alpha = if (dark) 0.34f else 0.22f)
+        },
+        label = "iosSwitchTrackEnd",
     )
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
@@ -117,7 +125,7 @@ fun IosSwitch(
             )
             .size(TrackWidth, TrackHeight)
             .clip(CircleShape)
-            .background(track),
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(trackStart, trackEnd))),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(

@@ -113,11 +113,24 @@ fun LastfmLoginAlert(
     onUsernameInputChange: (String) -> Unit,
     passwordInput: String,
     onPasswordInputChange: (String) -> Unit,
+    apiKeyInput: String = "",
+    onApiKeyInputChange: (String) -> Unit = {},
+    secretInput: String = "",
+    onSecretInputChange: (String) -> Unit = {},
     error: String?,
     loading: Boolean,
     onSignIn: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val needsCredentials = apiKeyInput.isBlank() || secretInput.isBlank()
+    var showCredentials by remember { mutableStateOf(needsCredentials) }
+    val canSubmit = !loading &&
+        usernameInput.isNotBlank() &&
+        passwordInput.isNotBlank() &&
+        apiKeyInput.isNotBlank() &&
+        secretInput.isNotBlank()
+
     AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
         Column(
             modifier = Modifier
@@ -133,7 +146,7 @@ fun LastfmLoginAlert(
             )
             Text(
                 text = error ?: stringResource(R.string.lastfm_login_description),
-                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
                 color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
@@ -152,18 +165,71 @@ fun LastfmLoginAlert(
                 placeholder = stringResource(R.string.password),
                 enabled = !loading,
                 isPassword = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = if (showCredentials) ImeAction.Next else ImeAction.Done,
+                ),
                 keyboardActions = KeyboardActions(
-                    onDone = { if (usernameInput.isNotBlank() && passwordInput.isNotBlank()) onSignIn() },
+                    onDone = { if (canSubmit) onSignIn() },
                 ),
             )
+            Spacer(Modifier.height(10.dp))
+            if (!showCredentials) {
+                Text(
+                    text = "Edit Last.fm API Key",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clickable(enabled = !loading) { showCredentials = true }
+                        .padding(vertical = 4.dp),
+                )
+            } else {
+                PillTextField(
+                    value = apiKeyInput,
+                    onValueChange = onApiKeyInputChange,
+                    placeholder = "Last.fm API Key",
+                    enabled = !loading,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                )
+                Spacer(Modifier.height(8.dp))
+                PillTextField(
+                    value = secretInput,
+                    onValueChange = onSecretInputChange,
+                    placeholder = "Last.fm Shared Secret",
+                    enabled = !loading,
+                    isPassword = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (canSubmit) onSignIn() },
+                    ),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Get free API key at last.fm/api/account/create →",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clickable {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://www.last.fm/api/account/create"),
+                                    ),
+                                )
+                            }
+                        }
+                        .padding(vertical = 4.dp),
+                )
+            }
         }
         AlertRule()
         AlertAction(
             label = if (loading) stringResource(R.string.signing_in) else stringResource(R.string.sign_in),
             emphasised = true,
             onClick = onSignIn,
-            enabled = !loading && usernameInput.isNotBlank() && passwordInput.isNotBlank(),
+            enabled = canSubmit,
         )
         AlertRule()
         AlertAction(

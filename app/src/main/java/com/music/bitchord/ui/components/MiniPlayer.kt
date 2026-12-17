@@ -413,7 +413,17 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+            .border(
+                0.85.dp,
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFF22D3EE).copy(alpha = 0.36f),
+                        Color(0xFF818CF8).copy(alpha = 0.24f),
+                        Color(0xFFA855F7).copy(alpha = 0.32f),
+                    ),
+                ),
+                shape,
+            )
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.

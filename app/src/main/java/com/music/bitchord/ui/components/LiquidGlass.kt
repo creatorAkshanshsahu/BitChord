@@ -97,8 +97,8 @@ private const val FROST_RESOLUTION_SCALE = 0.25f
  * against a dark page — it is the same near-black the page is. The glass gets
  * its edge from [Highlight], and this is that edge for everything that does not.
  */
-internal val GLASS_EDGE_WIDTH = 0.5.dp
-internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
+internal val GLASS_EDGE_WIDTH = 0.75.dp
+internal val GLASS_EDGE_COLOR = Color(0xFF7DD3FC).copy(alpha = 0.20f)
 
 /**
  * Icon and label colour for content sitting on a glass surface.
@@ -113,23 +113,18 @@ fun glassContentColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
 
 /**
- * Selected-tab indicator colour for a glass surface: white in both themes.
- *
- * In light theme that is the inverse of [glassContentColor], a bright lift
- * behind a dark glyph. In dark theme it is a faint white lift over the bar's
- * dark glass rather than a black scrim pressed into it — the selected tab is
- * raised out of the bar, as on iOS, not sunk.
+ * Selected-tab indicator colour for a glass surface: frosted sky-cyan lift in dark mode.
  */
 @Composable
 fun glassIndicatorColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color.White.copy(alpha = 0.5f)
+        Color.White.copy(alpha = 0.58f)
     } else {
-        Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
+        Color(0xFF38BDF8).copy(alpha = DARK_INDICATOR_OPACITY)
     }
 
-/** The selected tab's pill in dark theme, a step whiter than the bar. */
-private const val DARK_INDICATOR_OPACITY = 0.14f
+/** The selected tab's pill in dark theme, a luminous cyber-glass lift. */
+private const val DARK_INDICATOR_OPACITY = 0.22f
 
 /**
  * A lightweight visual match for liquid glass over a stable background.

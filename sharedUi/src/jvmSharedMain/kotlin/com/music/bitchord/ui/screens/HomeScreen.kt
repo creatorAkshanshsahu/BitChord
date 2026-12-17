@@ -465,34 +465,60 @@ private fun HomeTitle(
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.displayLarge
-    val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
+    val logoHeight = with(LocalDensity.current) { (style.fontSize * 0.72f).toDp() }
+    val auroraBrush = remember {
+        androidx.compose.ui.graphics.Brush.linearGradient(
+            colors = listOf(Color(0xFF22D3EE), Color(0xFF38BDF8), Color(0xFFA855F7)),
+        )
+    }
+    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp)) {
         Row(
-            modifier = Modifier.padding(bottom = 14.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = Color.White,
                 modifier = Modifier
                     .height(logoHeight)
-                    .aspectRatio(LOGO_ASPECT),
+                    .aspectRatio(LOGO_ASPECT)
+                    .then(
+                        Modifier.clip(RoundedCornerShape(2.dp))
+                    ),
             )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "AetherWave",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    brush = auroraBrush,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+                ),
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = "SPATIAL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             if (replayYear != null) {
-                Spacer(Modifier.width(14.dp))
-                ReplayYearButton(replayYear, height = logoHeight * 0.68f)
+                Spacer(Modifier.width(10.dp))
+                ReplayYearButton(replayYear, height = logoHeight * 0.85f)
             }
         }
-        // "Listen now" is hidden for now; the wordmark above stays.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
+        Text(
+            text = title,
+            style = style,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 

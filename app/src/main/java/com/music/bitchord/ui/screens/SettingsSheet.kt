@@ -14,8 +14,10 @@ import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1949,29 +1951,21 @@ fun SettingsScreen(
         if (section == null && searchQuery.isBlank()) {
         Text(
             text = buildAnnotatedString {
-                append("bitchord $version  ")
+                append("AetherWave $version  ·  ")
                 val linkStyles = TextLinkStyles(
                     style = SpanStyle(
                         color = MaterialTheme.colorScheme.primary,
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/BitChord", linkStyles)) {
+                withLink(LinkAnnotation.Url("https://github.com/creatorAkshanshsahu/BitChord", linkStyles)) {
                     append("GitHub")
                 }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx", linkStyles)) {
+                append("  ·  ")
+                withLink(LinkAnnotation.Url("https://github.com/creatorAkshanshsahu", linkStyles)) {
                     append("Developer")
                 }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://discord.gg/pDdKfrdHY6", linkStyles)) {
-                    append("Discord")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://bitchord.kushagrasingh.in/", linkStyles)) {
-                    append("Website")
-                }
-                append("\n~YouTube Music & Listen Together Backend")
+                append("\nSpatial Cyber-Glass Hi-Res Music Client · YouTube Music, Add-ons & Listen Together")
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2132,7 +2126,9 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    AppSettings.setListenBrainzToken(tokenInput.trim())
+                    val trimmed = tokenInput.trim()
+                    AppSettings.setListenBrainzToken(trimmed)
+                    AppSettings.setListenBrainzEnabled(trimmed.isNotBlank())
                     showListenBrainzTokenDialog = false
                 }) {
                     Text(stringResource(R.string.save))
@@ -2149,6 +2145,8 @@ fun SettingsScreen(
     if (showLastfmLoginDialog) {
         var usernameInput by remember { mutableStateOf("") }
         var passwordInput by remember { mutableStateOf("") }
+        var apiKeyInput by remember { mutableStateOf(AppSettings.lastfmApiKey.value) }
+        var secretInput by remember { mutableStateOf(AppSettings.lastfmSecret.value) }
         var lastfmError by remember { mutableStateOf<String?>(null) }
         var lastfmLoading by remember { mutableStateOf(false) }
         AlertDialog(
@@ -2179,6 +2177,22 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = apiKeyInput,
+                        onValueChange = { apiKeyInput = it },
+                        label = { Text("Last.fm API Key") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = secretInput,
+                        onValueChange = { secretInput = it },
+                        label = { Text("Last.fm Shared Secret") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             },
             confirmButton = {
@@ -2188,16 +2202,22 @@ fun SettingsScreen(
                         lastfmError = null
                         scrobbleScope.launch {
                             try {
-                                // Use the credentials supplied for this build.
+                                val trimmedKey = apiKeyInput.trim()
+                                val trimmedSecret = secretInput.trim()
+                                AppSettings.setLastfmApiKey(trimmedKey)
+                                AppSettings.setLastfmSecret(trimmedSecret)
                                 LastFM.initialize(
-                                    apiKey = AppSettings.lastfmApiKey.value,
-                                    secret = AppSettings.lastfmSecret.value,
+                                    apiKey = trimmedKey,
+                                    secret = trimmedSecret,
                                 )
                                 LastFM.getMobileSession(usernameInput.trim(), passwordInput)
                                     .onSuccess { auth ->
+                                        LastFM.sessionKey = auth.session.key
                                         AppSettings.setLastfmSessionKey(auth.session.key)
                                         AppSettings.setLastfmUsername(auth.session.name)
                                         AppSettings.setLastfmEnabled(true)
+                                        AppSettings.setLastfmScrobbleEnabled(true)
+                                        AppSettings.setLastfmNowPlaying(true)
                                         showLastfmLoginDialog = false
                                     }
                                     .onFailure { e ->
@@ -2210,7 +2230,11 @@ fun SettingsScreen(
                             }
                         }
                     },
-                    enabled = !lastfmLoading && usernameInput.isNotBlank() && passwordInput.isNotBlank(),
+                    enabled = !lastfmLoading &&
+                        usernameInput.isNotBlank() &&
+                        passwordInput.isNotBlank() &&
+                        apiKeyInput.isNotBlank() &&
+                        secretInput.isNotBlank(),
                 ) {
                     Text(stringResource(if (lastfmLoading) R.string.signing_in else R.string.sign_in))
                 }
@@ -2252,13 +2276,12 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 @Composable
-private fun ThemeMode.localizedLabel(): String = stringResource(
-    when (this) {
-        ThemeMode.SYSTEM -> R.string.system
-        ThemeMode.LIGHT -> R.string.light
-        ThemeMode.DARK -> R.string.dark
-    },
-)
+private fun ThemeMode.localizedLabel(): String = when (this) {
+    ThemeMode.SYSTEM -> stringResource(R.string.system)
+    ThemeMode.LIGHT -> stringResource(R.string.light)
+    ThemeMode.DARK -> "Spatial"
+    ThemeMode.AMOLED -> "AMOLED"
+}
 
 @Composable
 private fun PlayerTheme.localizedLabel(): String = stringResource(
@@ -2533,7 +2556,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RoundedCornerShape(18.dp)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
@@ -2679,10 +2702,10 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.1.sp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
+                start = GROUP_INSET + 6.dp,
                 end = GROUP_INSET,
                 top = 26.dp,
                 bottom = 8.dp,
@@ -2691,12 +2714,20 @@ internal fun SettingsGroup(
     } else {
         Spacer(Modifier.height(topSpacing))
     }
+    val rimBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.26f),
+            MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
+        ),
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(0.75.dp, rimBrush, GroupShape),
     ) {
         content()
     }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Strict HTTPS everywhere on the public network -->
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- Allow on-device loopback so AetherWave's embedded local Add-on Hub works in prod builds -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

@@ -450,22 +450,36 @@ class MainActivity : AppCompatActivity() {
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+                ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
-            BitChordTheme(darkTheme = darkTheme, font = appFont) {
+            val amoledTheme = theme == ThemeMode.AMOLED
+            BitChordTheme(darkTheme = darkTheme, amoled = amoledTheme, font = appFont) {
                 // The glass surfaces sample this layer, and a layer records only
-                // what is drawn into it — which, for BitChord, is a page that
-                // paints no background of its own. Everywhere a page is not
-                // showing artwork the recording is transparent, so the glass had
-                // nothing to blur there and you saw straight through it to the
-                // sharp page underneath: album art came through the bar blurred
-                // and text came through it untouched. The window's background is
-                // the floor the pages have always been drawn against, so it is
-                // laid down here too and the recording is opaque like the screen.
+                // what is drawn into it. In Spatial Cyber-Glass mode we lay down
+                // the deep obsidian floor plus two subtle ambient aurora glows so
+                // every floating glass bar and page subtly refracts spatial depth.
                 val windowBackground = MaterialTheme.colorScheme.background
-                val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground) {
+                val spatialAurora = darkTheme && !amoledTheme
+                val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground, spatialAurora) {
                     {
                         drawRect(windowBackground)
+                        if (spatialAurora) {
+                            val r1 = size.minDimension * 0.85f
+                            drawRect(
+                                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                                    colors = listOf(Color(0x1622D3EE), Color.Transparent),
+                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.08f),
+                                    radius = r1,
+                                ),
+                            )
+                            drawRect(
+                                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                                    colors = listOf(Color(0x14A855F7), Color.Transparent),
+                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.34f),
+                                    radius = r1,
+                                ),
+                            )
+                        }
                         drawContent()
                     }
                 }
@@ -5909,7 +5923,9 @@ private fun BitChordApp(
                 tokenInput = tokenInput,
                 onTokenInputChange = { tokenInput = it },
                 onSave = {
-                    AppSettings.setListenBrainzToken(tokenInput.trim())
+                    val trimmed = tokenInput.trim()
+                    AppSettings.setListenBrainzToken(trimmed)
+                    AppSettings.setListenBrainzEnabled(trimmed.isNotBlank())
                     showListenBrainzLogin = false
                 },
                 onDismiss = { showListenBrainzLogin = false },
@@ -5919,6 +5935,8 @@ private fun BitChordApp(
         if (showLastfmLogin) {
             var usernameInput by remember { mutableStateOf("") }
             var passwordInput by remember { mutableStateOf("") }
+            var apiKeyInput by remember { mutableStateOf(AppSettings.lastfmApiKey.value) }
+            var secretInput by remember { mutableStateOf(AppSettings.lastfmSecret.value) }
             var lastfmError by remember { mutableStateOf<String?>(null) }
             var lastfmLoading by remember { mutableStateOf(false) }
             LastfmLoginAlert(
@@ -5927,6 +5945,10 @@ private fun BitChordApp(
                 onUsernameInputChange = { usernameInput = it },
                 passwordInput = passwordInput,
                 onPasswordInputChange = { passwordInput = it },
+                apiKeyInput = apiKeyInput,
+                onApiKeyInputChange = { apiKeyInput = it },
+                secretInput = secretInput,
+                onSecretInputChange = { secretInput = it },
                 error = lastfmError,
                 loading = lastfmLoading,
                 onSignIn = {
@@ -5934,15 +5956,22 @@ private fun BitChordApp(
                     lastfmError = null
                     scope.launch {
                         try {
+                            val trimmedKey = apiKeyInput.trim()
+                            val trimmedSecret = secretInput.trim()
+                            AppSettings.setLastfmApiKey(trimmedKey)
+                            AppSettings.setLastfmSecret(trimmedSecret)
                             LastFM.initialize(
-                                apiKey = AppSettings.lastfmApiKey.value,
-                                secret = AppSettings.lastfmSecret.value,
+                                apiKey = trimmedKey,
+                                secret = trimmedSecret,
                             )
                             LastFM.getMobileSession(usernameInput.trim(), passwordInput)
                                 .onSuccess { auth ->
+                                    LastFM.sessionKey = auth.session.key
                                     AppSettings.setLastfmSessionKey(auth.session.key)
                                     AppSettings.setLastfmUsername(auth.session.name)
                                     AppSettings.setLastfmEnabled(true)
+                                    AppSettings.setLastfmScrobbleEnabled(true)
+                                    AppSettings.setLastfmNowPlaying(true)
                                     showLastfmLogin = false
                                 }
                                 .onFailure { e ->

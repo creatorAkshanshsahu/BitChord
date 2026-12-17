@@ -55,10 +55,10 @@ import kotlin.math.min
 import kotlin.math.sin
 
 private val FallbackColors = listOf(
-    Color(0xFF3A1C71),
-    Color(0xFFD76D77),
-    Color(0xFF2B5876),
-    Color(0xFFFFAF7B),
+    Color(0xFF0E7490),
+    Color(0xFF6D28D9),
+    Color(0xFF1D4ED8),
+    Color(0xFFA855F7),
 )
 
 /** The four mesh colours, wrapped so the backdrop can skip recomposition. */
@@ -293,18 +293,18 @@ const val MESH_CYCLE_MILLIS = 3_600
  * Music's red and wanders off from there.
  */
 val WelcomeMeshPalettes: List<MeshPalette> = listOf(
-    // Red, violet, ember.
-    MeshPalette(listOf(Color(0xFFFA2D48), Color(0xFF7B2FF7), Color(0xFFFF7A45), Color(0xFF2E1A8A))),
-    // Sunset.
-    MeshPalette(listOf(Color(0xFFFF4E8A), Color(0xFFFF9A3C), Color(0xFFE0245E), Color(0xFF6A1B9A))),
-    // Ocean.
-    MeshPalette(listOf(Color(0xFF1E88E5), Color(0xFF00BFA5), Color(0xFF5E35B1), Color(0xFF0D47A1))),
-    // Aurora.
-    MeshPalette(listOf(Color(0xFF00C853), Color(0xFF00B8D4), Color(0xFF7C4DFF), Color(0xFF1A237E))),
-    // Grape and rose.
-    MeshPalette(listOf(Color(0xFFD500F9), Color(0xFFFF4081), Color(0xFF651FFF), Color(0xFF4A148C))),
-    // Gold.
-    MeshPalette(listOf(Color(0xFFFFB300), Color(0xFFFF5252), Color(0xFFF06292), Color(0xFF6D2E46))),
+    // Cyber Cyan & Ultraviolet Aurora
+    MeshPalette(listOf(Color(0xFF06B6D4), Color(0xFF7C3AED), Color(0xFF2563EB), Color(0xFF1E1B4B))),
+    // Spatial Nebula
+    MeshPalette(listOf(Color(0xFF22D3EE), Color(0xFFA855F7), Color(0xFF0284C7), Color(0xFF311042))),
+    // Deep Midnight Prism
+    MeshPalette(listOf(Color(0xFF38BDF8), Color(0xFF6366F1), Color(0xFF0D9488), Color(0xFF0F172A))),
+    // Hyperion Violet & Aqua
+    MeshPalette(listOf(Color(0xFFC084FC), Color(0xFF0891B2), Color(0xFF4F46E5), Color(0xFF1E1B4B))),
+    // Electric Horizon
+    MeshPalette(listOf(Color(0xFF0EA5E9), Color(0xFFD946EF), Color(0xFF3B82F6), Color(0xFF172554))),
+    // Nocturne Emerald-Indigo
+    MeshPalette(listOf(Color(0xFF14B8A6), Color(0xFF8B5CF6), Color(0xFF0284C7), Color(0xFF1E1B4B))),
 )
 
 /**

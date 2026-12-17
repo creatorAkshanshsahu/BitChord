@@ -4,16 +4,32 @@
     android:height="108dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
+    <!-- Deep spatial obsidian-indigo canvas -->
     <path android:pathData="M0,0h1024v1024h-1024z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="512"
+                android:startX="128"
                 android:startY="0"
-                android:endX="512"
+                android:endX="896"
                 android:endY="1024"
                 android:type="linear">
-                <item android:color="#FB5C74" android:offset="0.0" />
-                <item android:color="#FA233B" android:offset="1.0" />
+                <item android:color="#040712" android:offset="0.0" />
+                <item android:color="#091026" android:offset="0.52" />
+                <item android:color="#110C29" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Subtle spatial aurora radial glow -->
+    <path android:pathData="M0,0h1024v1024h-1024z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="512"
+                android:centerY="512"
+                android:gradientRadius="460"
+                android:type="radial">
+                <item android:color="#3322D3EE" android:offset="0.0" />
+                <item android:color="#1AA855F7" android:offset="0.55" />
+                <item android:color="#00040712" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
