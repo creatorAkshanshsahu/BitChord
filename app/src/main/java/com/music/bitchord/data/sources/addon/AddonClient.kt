@@ -110,7 +110,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         }.recoverCatching { failure ->
             // A manifest 404 is not "no such track", it is "no addon here" —
             // the one place the miss/fault distinction below has to be undone.
-            if (failure is AddonNotFound) throw AddonException("No manifest at that URL")
+            if (failure is AddonNotFound) throw AddonException(failure.detail ?: "No manifest at that URL")
             throw failure
         }
     }
@@ -258,11 +258,11 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             }
             params[QUALITY_KEY] = chosen ?: tier
         }
+        val atmosSetting = declared.firstOrNull { it.key == ATMOS_KEY }
         if (stereoOnly) {
             // Asked for the stereo mix by name, so nothing that lets the addon
             // swap in an immersive one: no hint, and a declared `atmos`
             // setting pinned to its "off" value rather than its default.
-            val atmosSetting = declared.firstOrNull { it.key == ATMOS_KEY }
             if (atmosSetting == null) {
                 params.remove(ATMOS_KEY)
             } else {
@@ -272,7 +272,21 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                     ?: ATMOS_NEVER
             }
         } else {
-            atmosHint()?.let { params.putIfAbsent(ATMOS_KEY, it) }
+            val hint = atmosHint()
+            if (hint != null) {
+                if (atmosSetting == null) {
+                    params.putIfAbsent(ATMOS_KEY, hint)
+                } else {
+                    val defaultVal = atmosSetting.defaultValue
+                    if (defaultVal == null || ATMOS_OFF.matches(defaultVal)) {
+                        val options = atmosSetting.options.mapNotNull { it.stringValue }
+                        val enabledOption = options.firstOrNull { it.equals(hint, ignoreCase = true) }
+                            ?: options.firstOrNull { !ATMOS_OFF.matches(it) }
+                            ?: hint
+                        params[ATMOS_KEY] = enabledOption
+                    }
+                }
+            }
         }
         return params
     }
@@ -424,9 +438,18 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                             authRetries++
                             RETRY_NOW
                         }
-                        response.code == 404 -> throw AddonNotFound()
-                        response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
-                        response.code != 429 -> throw AddonException("HTTP ${response.code}")
+                        response.code == 404 -> {
+                            val errMsg = SourceFormats.extractAddonErrorMessage(response.body?.string())
+                            throw AddonNotFound(errMsg)
+                        }
+                        response.code >= 500 -> {
+                            val errMsg = SourceFormats.extractAddonErrorMessage(response.body?.string())
+                            throw AddonUnavailable(errMsg ?: "HTTP ${response.code}")
+                        }
+                        response.code != 429 -> {
+                            val errMsg = SourceFormats.extractAddonErrorMessage(response.body?.string())
+                            throw AddonException(errMsg ?: "HTTP ${response.code}")
+                        }
                         attempt >= MAX_RETRIES -> throw AddonUnavailable("This addon is rate limiting BitChord")
                         else -> retryAfterMs(response.header("Retry-After"), attempt)
                     }
@@ -681,4 +704,4 @@ class AddonException(message: String) : Exception(message)
 class AddonUnavailable(message: String) : Exception(message)
 
 /** The addon answered, and does not have what was asked for. A miss, not a fault. */
-class AddonNotFound : Exception("Not held by this addon")
+class AddonNotFound(val detail: String? = null) : Exception(detail ?: "Not held by this addon")

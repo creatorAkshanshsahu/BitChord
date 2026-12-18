@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 import com.music.bitchord.wear.WearBridge
 import android.content.Context
 import android.database.ContentObserver
+import android.media.AudioFormat
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -196,12 +198,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     }
 
     override val outputFormat: StateFlow<OutputFormatUi> by lazy {
-        combine(AudioOutputStatus.current, BitPerfectOutput.status) { status, bitPerfect ->
-            status.toOutputFormat(bitPerfect)
+        combine(AudioOutputStatus.current, BitPerfectOutput.status, NerdStats.current) { status, bitPerfect, nerdStats ->
+            status.toOutputFormat(bitPerfect, nerdStats)
         }.stateIn(
             scope,
             SharingStarted.Eagerly,
-            AudioOutputStatus.current.value.toOutputFormat(BitPerfectOutput.status.value),
+            AudioOutputStatus.current.value.toOutputFormat(BitPerfectOutput.status.value, NerdStats.current.value),
         )
     }
 
@@ -284,8 +286,18 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
  * bit-perfect. On the exclusive output the format is the one written to
  * the DAC, not the ordinary AudioTrack's, which is idle meanwhile.
  */
-private fun AudioOutputStatus.Snapshot.toOutputFormat(bitPerfect: BitPerfectOutput.Status): OutputFormatUi {
-    val encoding = if (bitPerfect.active) "${bitPerfect.outputBits}-bit PCM" else AudioOutputStatus.encodingLabel(this)
+private fun AudioOutputStatus.Snapshot.toOutputFormat(
+    bitPerfect: BitPerfectOutput.Status,
+    nerdStats: NerdStats.Snapshot?,
+): OutputFormatUi {
+    val encoding = when {
+        bitPerfect.active -> "${bitPerfect.outputBits}-bit PCM"
+        actualEncoding == AudioFormat.ENCODING_PCM_FLOAT &&
+            nerdStats?.isLossless == true &&
+            (nerdStats.bitDepth ?: 0) > 16 ->
+            "${nerdStats.bitDepth}-bit Hi-Res (Float32)"
+        else -> AudioOutputStatus.encodingLabel(this)
+    }
     val rate = (if (bitPerfect.active) bitPerfect.sampleRateHz else actualSampleRateHz)?.takeIf { it > 0 }
     val format = if (rate == null) {
         encoding

@@ -14,6 +14,7 @@ import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonException
 import com.music.bitchord.data.sources.addon.AddonQualityOption
 import com.music.bitchord.data.sources.addon.AddonUnavailable
+import com.music.bitchord.data.sources.addon.SourceFormats
 import com.music.bitchord.playback.StreamContainer
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -64,6 +65,7 @@ class AddonSourceTest {
         // format never depends on what the machine running it can decode.
         DeviceCodecs.forced = true
         AppSettings.dolbyAtmos.value = true
+        AppSettings.allowLosslessWithoutHardware.value = true
         // Every fixture manifest declares `bitchordAuth`, as an up-to-date
         // addon must. Attestation needs secure hardware, so this stands in.
         AddonAuth.testHeaders = { _, _ -> mapOf(AddonAuth.TOKEN_HEADER to "test-token", AddonAuth.PROOF_HEADER to "test-proof") }
@@ -74,6 +76,7 @@ class AddonSourceTest {
         server.shutdown()
         DeviceCodecs.forced = null
         AppSettings.dolbyAtmos.value = true
+        AppSettings.allowLosslessWithoutHardware.value = true
         AddonAuth.testHeaders = null
         AddonAuth.refuseForTest(null)
     }
@@ -1348,5 +1351,75 @@ class AddonSourceTest {
             AddonClient.normalizeBase("https://a.example.com/"),
         )
         assertFalse(AddonClient.normalizeBase("https://a.example.com/").endsWith("/"))
+    }
+
+    @Test
+    fun `declared stereo atmos default is overridden to auto when Dolby Atmos is wanted`() = runBlocking {
+        route(
+            "/manifest.json",
+            json(
+                """
+                {"id":"a","name":"A","bitchordAuth":true,"resources":["search","stream"],
+                 "settings":[{"key":"atmos","type":"select","default":"stereo",
+                              "options":[{"value":"stereo"},{"value":"auto"}]}]}
+                """.trimIndent(),
+            ),
+        )
+        route("/search", json("""{"tracks":[]}"""))
+        route("/stream/t1", json("""{"url":"https://cdn/a.flac","codec":"flac"}"""))
+
+        val src = AddonSource(config())
+        src.search("x", limit = 5)
+        src.stream("t1", StreamRequest.Lossless)
+
+        assertEquals("auto", requestFor("/search").queryParameter("atmos"))
+        assertEquals("auto", requestFor("/stream/t1").queryParameter("atmos"))
+
+        AppSettings.dolbyAtmos.value = false
+        val srcOff = AddonSource(config())
+        srcOff.stream("t1", StreamRequest.Lossless)
+        val offRequests = synchronized(seen) { seen.filter { it.requestUrl?.encodedPath == "/stream/t1" } }
+        assertEquals("stereo", offRequests.last().requestUrl?.queryParameter("atmos"))
+
+        AppSettings.dolbyAtmos.value = true
+        srcOff.stream("t1", StreamRequest.Lossless, stereoOnly = true)
+        val stereoOnlyRequests = synchronized(seen) { seen.filter { it.requestUrl?.encodedPath == "/stream/t1" } }
+        assertEquals("stereo", stereoOnlyRequests.last().requestUrl?.queryParameter("atmos"))
+    }
+
+    @Test
+    fun `manifest 404 JSON error message surfaces verbatim in health and identify`() = runBlocking {
+        val msg = "Put your Muzo Data API key in the URL: /<muzo_live_...>/manifest.json"
+        val errJson = """{"error":"$msg"}"""
+        route(
+            "/manifest.json",
+            MockResponse().setResponseCode(404).setHeader("Content-Type", "application/json").setBody(errJson),
+        )
+        route(
+            "/search",
+            MockResponse().setResponseCode(404).setHeader("Content-Type", "application/json").setBody(errJson),
+        )
+        route(
+            "/",
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "text/html").setBody("<html>Setup</html>"),
+        )
+
+        val health = source().health()
+        assertTrue("expected Rejected, got $health", health is SourceHealth.Rejected)
+        assertTrue((health as SourceHealth.Rejected).reason.contains("Put your Muzo Data API key in the URL"))
+
+        val identified = SourceFormats.identify(config().baseUrl)
+        assertTrue(identified.isFailure)
+        assertTrue(identified.exceptionOrNull()?.message.orEmpty().contains("Put your Muzo Data API key in the URL"))
+    }
+
+    @Test
+    fun `checkValidLossless awaitsLosslessOutput respects allowLosslessWithoutHardware`() {
+        val cfg = SourceConfig(kind = SourceKind.ADDON, checkValidLossless = true)
+        AppSettings.allowLosslessWithoutHardware.value = true
+        assertFalse(cfg.awaitsLosslessOutput)
+
+        AppSettings.allowLosslessWithoutHardware.value = false
+        assertTrue(cfg.awaitsLosslessOutput)
     }
 }

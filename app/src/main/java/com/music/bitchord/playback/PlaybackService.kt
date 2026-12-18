@@ -6487,26 +6487,15 @@ class PlaybackService : MediaLibraryService() {
      * without it.
      */
     private fun Format.measure(): Measured {
-        val streamInfo = flacStreamInfo()
-        // The renderer's PCM encoding first: it is the one that would show a
-        // 24-bit master being truncated on the way to the sink, which is the
-        // whole reason the figure is on screen. STREAMINFO describes the file,
-        // so it can only answer what the file holds.
-        //
-        // Float is the exception, and has to be, because it is a carrier
-        // rather than a measurement. `MediaCodecAudioRenderer.getMediaFormat`
-        // asks the decoder for float output whenever the sink reports it can
-        // take one, so a plain 16-bit/44.1kHz file comes back through this
-        // path reading 32-bit exactly as readily as a master does — and then
-        // gets called Hi-Res Lossless, and wears the shine under the
-        // transport, on the strength of the container it happened to travel
-        // in. Nothing about a float buffer says how many bits were in the
-        // samples poured into it, so it is not asked.
+        val streamInfo = flacStreamInfo() ?: alacStreamInfo()
+        // Prefer header STREAMINFO / ALAC magic-cookie depth when present: ISOBMFF MP4/DASH
+        // sample entries fix `samplesize = 16` even on 24-bit streams, whereas Float32
+        // carrier buffers hide the original bit depth altogether.
         val rendererDepth = if (pcmEncoding == C.ENCODING_PCM_FLOAT) null else bitDepthOf(pcmEncoding)
         return Measured(
             sampleRateHz = sampleRate.takeIf { it > 0 } ?: streamInfo?.sampleRateHz,
             channels = channelCount.takeIf { it > 0 } ?: streamInfo?.channels,
-            bitDepth = rendererDepth ?: streamInfo?.bitDepth,
+            bitDepth = streamInfo?.bitDepth ?: rendererDepth,
         )
     }
 
@@ -6547,6 +6536,32 @@ class PlaybackService : MediaLibraryService() {
         val channels = ((at(12) shr 1) and 0x07) + 1
         val bitDepth = (((at(12) and 0x01) shl 4) or (at(13) shr 4)) + 1
         return FlacStreamInfo(sampleRate, channels, bitDepth).takeIf { sampleRate > 0 }
+    }
+
+    /** Sample rate, channel count and bit depth from an ALAC magic cookie when present. */
+    private fun Format.alacStreamInfo(): FlacStreamInfo? {
+        if (sampleMimeType != MimeTypes.AUDIO_ALAC) return null
+        val data = initializationData.firstOrNull() ?: return null
+        val offset = if (
+            data.size >= 36 &&
+            data[4] == 'a'.code.toByte() &&
+            data[5] == 'l'.code.toByte() &&
+            data[6] == 'a'.code.toByte() &&
+            data[7] == 'c'.code.toByte()
+        ) {
+            12
+        } else {
+            0
+        }
+        if (data.size < offset + 24) return null
+        val bitDepth = data[offset + 5].toInt() and 0xFF
+        val channels = data[offset + 9].toInt() and 0xFF
+        val sampleRate = ((data[offset + 20].toInt() and 0xFF) shl 24) or
+            ((data[offset + 21].toInt() and 0xFF) shl 16) or
+            ((data[offset + 22].toInt() and 0xFF) shl 8) or
+            (data[offset + 23].toInt() and 0xFF)
+        if (sampleRate <= 0 || channels !in 1..8 || bitDepth !in 8..32) return null
+        return FlacStreamInfo(sampleRate, channels, bitDepth)
     }
 
     /**
@@ -8011,7 +8026,12 @@ class PlaybackService : MediaLibraryService() {
     private fun shouldEnableFloatOutput(): Boolean {
         val activeDevice = resolveActiveOutputDevice()
         val routeKind = resolveActiveRouteKind(activeDevice)
-        val advertisesFloat = activeDevice?.encodings?.contains(AudioFormat.ENCODING_PCM_FLOAT) == true
+        val encodings = activeDevice?.encodings
+        // Per AudioDeviceInfo.getEncodings(), an empty array indicates the route
+        // supports arbitrary encodings rather than zero encodings.
+        val advertisesFloat = encodings != null && (
+            encodings.isEmpty() || encodings.contains(AudioFormat.ENCODING_PCM_FLOAT)
+            )
         val directFloatSupported = audioManager?.let { mgr ->
             DirectAudioProbe.probeDirectSupport(mgr, 48000, 2, activeDevice).supportsFloat
         } ?: false

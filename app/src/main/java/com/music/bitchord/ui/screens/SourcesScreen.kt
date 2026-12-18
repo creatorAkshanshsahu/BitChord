@@ -142,6 +142,7 @@ fun SourcesScreen(
     /** Last known reachability per source, filled in as the probes come back. */
     val health = remember { mutableStateMapOf<String, SourceHealth>() }
     val losslessOutput by LosslessOutput.state.collectAsStateWithLifecycle()
+    val allowLosslessWithoutHardware by AppSettings.allowLosslessWithoutHardware.collectAsStateWithLifecycle()
 
     // Every source that has a server to reach is probed, so an addon gets a
     // reachability line — which is the only feedback that a URL just pasted in
@@ -149,7 +150,8 @@ fun SourcesScreen(
     // say why. Except an addon waiting on a lossless output: it is not to be
     // contacted at all until one is connected, and connecting one re-runs this.
     val probeKey = configs.filter { it.kind.needsServer }
-        .joinToString { "${it.id}@${it.baseUrl}@${it.checkValidLossless}" } + "@${losslessOutput.capable}"
+        .joinToString { "${it.id}@${it.baseUrl}@${it.checkValidLossless}" } +
+        "@${losslessOutput.capable}@$allowLosslessWithoutHardware"
     LaunchedEffect(probeKey) {
         configs.filter { it.kind.needsServer && it.isComplete && !it.awaitsLosslessOutput }.forEach { config ->
             val source = SourceRegistry.instance(config.id) ?: return@forEach
@@ -471,6 +473,44 @@ private fun BuiltInAddonsHubSection(configs: List<SourceConfig>) {
                     },
                 )
             }
+        }
+        val allowLosslessWithoutHardware by AppSettings.allowLosslessWithoutHardware.collectAsStateWithLifecycle()
+        RowDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { AppSettings.setAllowLosslessWithoutHardware(!allowLosslessWithoutHardware) }
+                .heightIn(min = 60.dp)
+                .padding(horizontal = ROW_INSET, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = SfIcons.GraphicEq,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(ICON_SIZE),
+            )
+            Spacer(Modifier.width(ICON_GAP))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Lossless without external DAC",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Play Hi-Res & checkValidLossless addons on phone speakers and Bluetooth",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            IosSwitch(
+                checked = allowLosslessWithoutHardware,
+                onCheckedChange = AppSettings::setAllowLosslessWithoutHardware,
+            )
         }
     }
 }

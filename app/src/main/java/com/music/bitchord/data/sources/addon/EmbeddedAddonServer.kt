@@ -61,18 +61,18 @@ object EmbeddedAddonServer {
 
     val PRESETS: List<PresetAddon> = listOf(
         PresetAddon(
-            slug = "audius",
-            id = "com.aetherwave.addon.audius",
-            name = "AetherWave Audius 320k",
-            subtitle = "Open decentralized 320 kbps catalog · Zero setup",
-            badge = "320 kbps",
-        ),
-        PresetAddon(
             slug = "archive",
             id = "com.aetherwave.addon.archive",
             name = "AetherWave Archive Lossless",
             subtitle = "Internet Archive Live & Studio · Lossless FLAC / 320k",
             badge = "FLAC",
+        ),
+        PresetAddon(
+            slug = "audius",
+            id = "com.aetherwave.addon.audius",
+            name = "AetherWave Audius 320k",
+            subtitle = "Open decentralized 320 kbps catalog · Zero setup",
+            badge = "320 kbps",
         ),
         PresetAddon(
             slug = "saavn",
@@ -142,22 +142,8 @@ object EmbeddedAddonServer {
         if (!prefs.getBoolean(KEY_SEEDED_V1, false)) {
             val hasAnyUserAddon = SourceRegistry.configs.value.any { it.kind == SourceKind.ADDON }
             if (!hasAnyUserAddon) {
-                // Seed Audius 320k and Archive Lossless FLAC out-of-the-box so Addons
-                // work immediately on first launch without manual server setup.
-                SourceRegistry.add(
-                    SourceConfig(
-                        kind = SourceKind.ADDON,
-                        label = "AetherWave Audius 320k",
-                        baseUrl = baseUrl("audius"),
-                        enabled = true,
-                        allowDownloads = true,
-                        qualityOptions = listOf(
-                            AddonQualityOption("320", "High 320 kbps MP3"),
-                        ),
-                        pickedQuality = "320",
-                        bitchordAuth = false,
-                    ),
-                )
+                // Seed Archive Lossless FLAC ahead of Audius 320k out-of-the-box so
+                // lossless FLAC candidates are tried before lossy 320k MP3.
                 SourceRegistry.add(
                     SourceConfig(
                         kind = SourceKind.ADDON,
@@ -170,6 +156,20 @@ object EmbeddedAddonServer {
                             AddonQualityOption("320", "High 320 kbps MP3"),
                         ),
                         pickedQuality = "flac",
+                        bitchordAuth = false,
+                    ),
+                )
+                SourceRegistry.add(
+                    SourceConfig(
+                        kind = SourceKind.ADDON,
+                        label = "AetherWave Audius 320k",
+                        baseUrl = baseUrl("audius"),
+                        enabled = true,
+                        allowDownloads = true,
+                        qualityOptions = listOf(
+                            AddonQualityOption("320", "High 320 kbps MP3"),
+                        ),
+                        pickedQuality = "320",
                         bitchordAuth = false,
                     ),
                 )
