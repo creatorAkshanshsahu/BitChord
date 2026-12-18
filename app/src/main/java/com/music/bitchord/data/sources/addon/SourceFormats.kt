@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 
@@ -112,16 +114,23 @@ object SourceFormats {
         }
 
         var lastFailure: Throwable? = null
+        var firstServerError: Throwable? = null
         var firstUnsupported: DetectedFormat.Unsupported? = null
 
         for (attempt in attempts) {
-            val body = fetch(attempt).getOrElse { failure ->
-                lastFailure = failure
-                continue
-            }
-            when (val found = detect(body, attempt)) {
-                is DetectedFormat.Unsupported -> firstUnsupported = firstUnsupported ?: found
-                else -> return@withContext Result.success(found)
+            when (val res = fetchAttempt(attempt)) {
+                is FetchResult.Fail -> {
+                    if (firstServerError == null && res.isServerMessage) {
+                        firstServerError = res.error
+                    }
+                    lastFailure = res.error
+                }
+                is FetchResult.Ok -> {
+                    when (val found = detect(res.body, attempt)) {
+                        is DetectedFormat.Unsupported -> firstUnsupported = firstUnsupported ?: found
+                        else -> return@withContext Result.success(found)
+                    }
+                }
             }
         }
 
@@ -135,8 +144,8 @@ object SourceFormats {
             )
         }
 
-        // Report what was actually found over the transport error from a URL
-        // the user never typed.
+        // Report explicit server JSON guidance/errors (e.g. missing API key in URL) before generic HTML/transport failures.
+        firstServerError?.let { return@withContext Result.failure(it) }
         firstUnsupported?.let { return@withContext Result.success(it) }
         Result.failure(lastFailure ?: AddonUnavailable("Nothing answered at that address"))
     }
@@ -226,23 +235,43 @@ object SourceFormats {
         resources = listOf("search", "stream"),
     )
 
+    /** Parses a JSON `message` or `error` field from an addon HTTP error body when present. */
+    internal fun extractAddonErrorMessage(rawBody: String?): String? {
+        val trimmed = rawBody?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull() ?: return null
+        return (obj["message"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            ?: (obj["error"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private sealed interface FetchResult {
+        data class Ok(val body: String) : FetchResult
+        data class Fail(val error: Throwable, val isServerMessage: Boolean = false) : FetchResult
+    }
+
     /** One GET, as plain as it gets: this runs before anything is configured. */
-    private suspend fun fetch(url: String): Result<String> = runCatching {
+    private suspend fun fetchAttempt(url: String): FetchResult = runCatching {
         val request = Request.Builder().url(url)
             .header("Accept", "application/json")
             .header("User-Agent", "BitChord/v${com.music.bitchord.BuildConfig.VERSION_NAME}")
             .build()
         Http.transportClient.newCall(request).execute().use { response ->
+            val rawText = response.body?.byteStream()?.use { readBounded(it, MAX_INDEX_BYTES) }
+                ?.toString(Charsets.UTF_8)
             if (!response.isSuccessful) {
-                if (response.code >= 500) throw AddonUnavailable("HTTP ${response.code}")
-                throw AddonException("HTTP ${response.code}")
+                val serverMsg = extractAddonErrorMessage(rawText)
+                if (serverMsg != null) {
+                    val err = if (response.code >= 500) AddonUnavailable(serverMsg) else AddonException(serverMsg)
+                    return@runCatching FetchResult.Fail(err, isServerMessage = true)
+                }
+                val err = if (response.code >= 500) AddonUnavailable("HTTP ${response.code}") else AddonException("HTTP ${response.code}")
+                return@runCatching FetchResult.Fail(err, isServerMessage = false)
             }
-            val body = response.body ?: throw AddonException("Empty response")
-            val bytes = body.byteStream().use { readBounded(it, MAX_INDEX_BYTES) }
-            bytes.toString(Charsets.UTF_8).takeIf { it.isNotBlank() }
-                ?: throw AddonException("Empty response")
+            val text = rawText?.takeIf { it.isNotBlank() }
+                ?: return@runCatching FetchResult.Fail(AddonException("Empty response"), isServerMessage = false)
+            FetchResult.Ok(text)
         }
-    }.onFailure {
-        TrackLog.d(TAG, "identify(${AddonClient.redact(url)}) failed: ${it.message}")
+    }.getOrElse { failure ->
+        TrackLog.d(TAG, "identify(${AddonClient.redact(url)}) failed: ${failure.message}")
+        FetchResult.Fail(failure, isServerMessage = false)
     }
 }

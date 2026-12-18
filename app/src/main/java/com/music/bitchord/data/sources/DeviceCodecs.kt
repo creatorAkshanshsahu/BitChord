@@ -1,7 +1,9 @@
 package com.music.bitchord.data.sources
 
 import android.media.MediaCodecList
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.settings.AppSettings
@@ -70,12 +72,12 @@ object DeviceCodecs {
     private const val TAG = "BitChord"
 
     /**
-     * E-AC-3 JOC, and the plain E-AC-3 core it degrades to. Either decoder is
+     * E-AC-3 JOC, the plain E-AC-3 core it degrades to, and Dolby AC-4. Either decoder is
      * enough to say yes — see the note on fallback above. Spelt out rather
      * than taken from Media3's `MimeTypes`, so that everything outside
      * [media3Decoders] stays clear of the unstable API surface.
      */
-    private val DOLBY_MIMES = listOf("audio/eac3-joc", "audio/eac3")
+    private val DOLBY_MIMES = listOf("audio/eac3-joc", "audio/eac3", "audio/ac4")
 
     @Volatile
     private var probed: Boolean? = null
@@ -129,9 +131,17 @@ object DeviceCodecs {
      */
     private fun probe(): Boolean {
         val viaMedia3 = media3Decoders()
+        if (viaMedia3 != null && viaMedia3.isNotEmpty()) {
+            TrackLog.d(TAG, "Dolby Atmos decoders (Media3): $viaMedia3")
+            return true
+        }
+        if (ffmpegDecodesDolby()) {
+            TrackLog.d(TAG, "Dolby Atmos decoders (FFmpeg): eac3/ac4 software renderer")
+            return true
+        }
         if (viaMedia3 != null) {
-            TrackLog.d(TAG, "Dolby Atmos decoders (Media3): ${viaMedia3.ifEmpty { "none" }}")
-            return viaMedia3.isNotEmpty()
+            TrackLog.d(TAG, "Dolby Atmos decoders (Media3/FFmpeg): none")
+            return false
         }
         return runCatching {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
@@ -148,6 +158,15 @@ object DeviceCodecs {
             true
         }
     }
+
+    @UnstableApi
+    private fun ffmpegDecodesDolby(): Boolean = runCatching {
+        FfmpegLibrary.isAvailable() && (
+            FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_E_AC3_JOC) ||
+                FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_E_AC3) ||
+                FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_AC4)
+            )
+    }.getOrDefault(false)
 
     /**
      * The decoders Media3 itself would offer the renderer for an Atmos stream,

@@ -2131,6 +2131,15 @@ private fun formatTime(ms: Long): String {
  * the same thing at different resolutions, both read off the stream being
  * decoded rather than off what a source offered to send.
  */
+private fun formatBadgeSpec(stats: NerdStats.Snapshot): String? {
+    val ratePart = stats.sampleRateHz?.takeIf { it > 0 }?.let { hz ->
+        NerdStats.megahertzLabel(hz)
+            ?: "${"%.1f".format(Locale.ROOT, hz / 1000.0).removeSuffix(".0")} kHz"
+    }
+    val depthPart = stats.bitDepth?.takeIf { it > 1 }?.let { "$it-bit" }
+    return listOfNotNull(depthPart, ratePart).joinToString(" / ").ifBlank { null }
+}
+
 @Composable
 private fun LosslessOrStats(
     isLoading: Boolean,
@@ -2171,23 +2180,30 @@ private fun LosslessOrStats(
             animated = false,
             modifier = modifier,
         )
-        nerdStats?.isLossless == true -> LosslessLabel(
+        nerdStats?.isLossless == true -> {
             // Same line Tidal, Qobuz and Apple Music draw it at — see
             // [NerdStats.Snapshot.isHiRes].
-            text = stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless),
-            iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Shimmer is reserved for the thing that was asked for and
-            // confirmed. It is what makes the badge read as an achievement
-            // rather than a label, which only one of these two is.
-            animated = true,
-            modifier = modifier,
-        )
-        nerdStats?.isDolbyAtmos == true -> LosslessLabel(
-            text = "Dolby Atmos",
-            animated = true,
-            iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
-            modifier = modifier,
-        )
+            val base = stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless)
+            val spec = formatBadgeSpec(nerdStats)
+            LosslessLabel(
+                text = if (spec != null) "$base · $spec" else base,
+                iconPainter = painterResource(Res.drawable.ic_lossless),
+                // Shimmer is reserved for the thing that was asked for and
+                // confirmed. It is what makes the badge read as an achievement
+                // rather than a label, which only one of these two is.
+                animated = true,
+                modifier = modifier,
+            )
+        }
+        nerdStats?.isDolbyAtmos == true -> {
+            val codec = NerdStats.codecLabel(nerdStats.mimeType)?.takeIf { it != "E-AC-3" }
+            LosslessLabel(
+                text = if (codec != null) "Dolby Atmos · $codec" else "Dolby Atmos",
+                animated = true,
+                iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
+                modifier = modifier,
+            )
+        }
         // Lossy, but the good end of lossy — a module's 320kbps tier, which
         // for a great many tracks is the best copy that exists anywhere the
         // app can reach. See [NerdStats.Snapshot.isHiQuality].

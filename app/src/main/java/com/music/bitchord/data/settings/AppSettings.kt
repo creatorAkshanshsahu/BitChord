@@ -302,7 +302,10 @@ object AppSettings {
     val skipSilence = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
-    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
+    val outputPcmMode = MutableStateFlow(OutputPcmMode.FLOAT_32)
+
+    /** Allow addons declaring checkValidLossless to run on speakers and standard Bluetooth without external DAC hardware. */
+    val allowLosslessWithoutHardware = MutableStateFlow(true)
 
     /** Prefer an attached USB audio output over the system's normal route. */
     val preferUsbDac = MutableStateFlow(false)
@@ -1069,10 +1072,11 @@ object AppSettings {
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
-                prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
-                    ?: OutputPcmMode.PCM_16.name,
+                prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.FLOAT_32.name)
+                    ?: OutputPcmMode.FLOAT_32.name,
             )
-        }.getOrDefault(OutputPcmMode.PCM_16)
+        }.getOrDefault(OutputPcmMode.FLOAT_32)
+        allowLosslessWithoutHardware.value = prefs.getBoolean(KEY_ALLOW_LOSSLESS_WITHOUT_HARDWARE, true)
         preferUsbDac.value = prefs.getBoolean(KEY_PREFER_USB_DAC, false)
         bitPerfectMode.value = runCatching {
             BitPerfectMode.valueOf(prefs.getString(KEY_BIT_PERFECT_MODE, null) ?: BitPerfectMode.OFF.name)
@@ -1950,6 +1954,11 @@ object AppSettings {
         prefs.edit().putString(KEY_OUTPUT_PCM_MODE, value.name).apply()
     }
 
+    fun setAllowLosslessWithoutHardware(value: Boolean) {
+        allowLosslessWithoutHardware.value = value
+        prefs.edit().putBoolean(KEY_ALLOW_LOSSLESS_WITHOUT_HARDWARE, value).apply()
+    }
+
     fun setPreferUsbDac(value: Boolean) {
         preferUsbDac.value = value
         prefs.edit().putBoolean(KEY_PREFER_USB_DAC, value).apply()
@@ -2546,6 +2555,7 @@ object AppSettings {
     private const val KEY_DISCORD_BUTTON_2_VISIBLE = "discord_button_2_visible"
     private const val KEY_DISCORD_INFO_DISMISSED = "discord_info_dismissed"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
+    private const val KEY_ALLOW_LOSSLESS_WITHOUT_HARDWARE = "allow_lossless_without_hardware"
 }
 
 

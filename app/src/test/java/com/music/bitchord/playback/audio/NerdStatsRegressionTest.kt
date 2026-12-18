@@ -174,4 +174,30 @@ class NerdStatsRegressionTest {
             assertEquals("$rate Hz", rate > 48_000, s.isHiRes)
         }
     }
+
+    @Test
+    fun ac4_countsAsDolbyAtmosAndFormatsLabel() {
+        assertTrue(NerdStats.isDolbyAtmosMime("audio/ac4"))
+        assertEquals("AC-4", NerdStats.codecLabel("audio/ac4"))
+        val snap = NerdStats.Snapshot(
+            mimeType = "audio/ac4",
+            bitrateKbps = 256,
+            sampleRateHz = 48_000,
+            channels = 6,
+        )
+        assertTrue(snap.isDolbyAtmos)
+    }
+
+    @Test
+    fun twentyFourBit44k_countsAsHiResLossless() {
+        val snap = NerdStats.Snapshot(
+            mimeType = "audio/flac",
+            bitrateKbps = null,
+            sampleRateHz = 44_100,
+            channels = 2,
+            bitDepth = 24,
+        )
+        assertTrue(snap.isLossless)
+        assertTrue(snap.isHiRes)
+    }
 }

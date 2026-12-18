@@ -77,7 +77,7 @@ data class SourceConfig(
 
     /** Whether this source is shut out right now because it needs an output that isn't connected. */
     val awaitsLosslessOutput: Boolean
-        get() = checkValidLossless && !LosslessOutput.capable
+        get() = checkValidLossless && !AppSettings.allowLosslessWithoutHardware.value && !LosslessOutput.capable
 
     /**
      * Whether this is an addon known to be out of date: its manifest doesn't
@@ -386,7 +386,20 @@ object SourceRegistry {
 
     // ── Editing ─────────────────────────────────────────────────────────
 
-    fun add(config: SourceConfig) = publish(configs.value + config.tidied())
+    fun add(config: SourceConfig) {
+        val tidied = config.tidied()
+        val current = configs.value
+        if (tidied.kind == SourceKind.ADDON && !tidied.baseUrl.startsWith("http://127.0.0.1:")) {
+            val firstBuiltinIdx = current.indexOfFirst {
+                it.kind == SourceKind.ADDON && it.baseUrl.startsWith("http://127.0.0.1:")
+            }
+            if (firstBuiltinIdx >= 0) {
+                publish(current.subList(0, firstBuiltinIdx) + tidied + current.subList(firstBuiltinIdx, current.size))
+                return
+            }
+        }
+        publish(current + tidied)
+    }
 
     fun update(config: SourceConfig) =
         config.tidied().let { tidied ->

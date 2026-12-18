@@ -243,6 +243,7 @@ fun SettingsScreen(
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
+    val allowLosslessWithoutHardware by AppSettings.allowLosslessWithoutHardware.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
     // A property of the hardware, so it is read once rather than remembered
     // against a key that can never change — see [DeviceCodecs.playsDolbyAtmos],
@@ -600,6 +601,21 @@ fun SettingsScreen(
                             onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
                         )
                     }
+                }
+                val losslessAllOutputsTitle = "Lossless on all outputs"
+                row(losslessAllOutputsTitle, "lossless", "hi-res", "speaker", "bluetooth", "dac") {
+                    SettingsRow(
+                        icon = SfIcons.GraphicEq,
+                        title = losslessAllOutputsTitle,
+                        subtitle = "Allow lossless & Hi-Res addons on phone speakers and standard Bluetooth without external DAC hardware",
+                        trailing = {
+                            IosSwitch(
+                                checked = allowLosslessWithoutHardware,
+                                onCheckedChange = AppSettings::setAllowLosslessWithoutHardware,
+                            )
+                        },
+                        onClick = { AppSettings.setAllowLosslessWithoutHardware(!allowLosslessWithoutHardware) },
+                    )
                 }
             }
 
